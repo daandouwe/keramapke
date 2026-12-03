@@ -30,6 +30,7 @@ site/                  everything in here is public
                        over, for when you point at it), the words in the
                        header, the photos, her drawing, the link previews
   favicon.*            the mug from the sign, as the tab icon
+  apple-touch-icon.png the same mug, for Safari (favourites, share sheet)
   robots.txt           search engines welcome; where the sitemap is
   sitemap.xml          every page, for search engines
 netlify.toml           Netlify settings and security headers
@@ -176,7 +177,10 @@ Netlify's docs:
 - [x] Work page: her coffee cups, and her drawing of a stack of them
 - [ ] An email address, once she has one
 - [x] Let search engines in (the `X-Robots-Tag: noindex` header is gone)
-- [x] Share image (`og:image`): the mug, without a background, `images/thumbnail.png`
+- [x] Share image (`og:image`): the mug on the sky blue, `images/share.jpg`
+      (the work page shows its cups, `images/work-share.jpg`)
+- [x] Icons without a background: `favicon.svg`, `favicon.ico` and
+      `apple-touch-icon.png`
 - [x] Add `og:url`, a canonical link, a `sitemap.xml` and a `robots.txt`
 - [ ] Add keramapke.nl to Google Search Console and submit the sitemap
 - [ ] Put `www.keramapke.nl` in the Instagram bio: links to the site help
