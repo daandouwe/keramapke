@@ -35,17 +35,26 @@
   </header>
   <main class="work">
     <h1 class="title"><span class="swash">wonky</span> cappuccino cups</h1>
-    <img class="work-hero" src="/images/work-cups.jpg" srcset="/images/work-cups-800.jpg 800w, /images/work-cups.jpg 1600w" sizes="(min-width: 62rem) 56rem, 92vw" alt="Four of Mapke's wonky cappuccino cups in a row on a wooden table: pink, lilac, dark green and blue, painted with lemons and leaves, each with a handle twisted from yellow and its own colour" width="1600" height="1066">
+    <picture>
+      <source type="image/avif" srcset="/images/avif/work-cups-800.avif 800w, /images/avif/work-cups-1200.avif 1200w, /images/avif/work-cups.avif 1600w" sizes="(min-width: 62rem) 56rem, 92vw">
+      <img class="work-hero" src="/images/work-cups.jpg" srcset="/images/work-cups-800.jpg 800w, /images/work-cups.jpg 1600w" sizes="(min-width: 62rem) 56rem, 92vw" alt="Four of Mapke's wonky cappuccino cups in a row on a wooden table: pink, lilac, dark green and blue, painted with lemons and leaves, each with a handle twisted from yellow and its own colour" width="1600" height="1066" fetchpriority="high">
+    </picture>
     <div class="prose">
       <p>Made by hand in Amsterdam, each one a little different, with zesty lemons all around and a twist in every handle.</p>
     </div>
     <div class="pair">
       <figure>
-        <img src="/images/work-stack.jpg" srcset="/images/work-stack-640.jpg 640w, /images/work-stack.jpg 1067w" sizes="(min-width: 62rem) 27rem, 45vw" alt="Four of the cups stacked on top of each other in the sun, in front of a window onto the garden" width="1067" height="1280">
+        <picture>
+          <source type="image/avif" srcset="/images/avif/work-stack-360.avif 360w, /images/avif/work-stack-480.avif 480w, /images/avif/work-stack-640.avif 640w, /images/avif/work-stack.avif 1067w" sizes="(min-width: 62rem) 27rem, 45vw">
+          <img src="/images/work-stack.jpg" srcset="/images/work-stack-640.jpg 640w, /images/work-stack.jpg 1067w" sizes="(min-width: 62rem) 27rem, 45vw" alt="Four of the cups stacked on top of each other in the sun, in front of a window onto the garden" width="1067" height="1280" loading="lazy" decoding="async">
+        </picture>
         <figcaption>Stacked in the sun</figcaption>
       </figure>
       <figure class="drawing">
-        <img src="/images/work-drawing.jpg" srcset="/images/work-drawing-640.jpg 640w, /images/work-drawing.jpg 1067w" sizes="(min-width: 62rem) 27rem, 45vw" alt="Mapke's drawing of a stack of her cups resting on a hand, with a monstera behind" width="1067" height="1280">
+        <picture>
+          <source type="image/avif" srcset="/images/avif/work-drawing-360.avif 360w, /images/avif/work-drawing-480.avif 480w, /images/avif/work-drawing-640.avif 640w, /images/avif/work-drawing.avif 1067w" sizes="(min-width: 62rem) 27rem, 45vw">
+          <img src="/images/work-drawing.jpg" srcset="/images/work-drawing-640.jpg 640w, /images/work-drawing.jpg 1067w" sizes="(min-width: 62rem) 27rem, 45vw" alt="Mapke's drawing of a stack of her cups resting on a hand, with a monstera behind" width="1067" height="1280" loading="lazy" decoding="async">
+        </picture>
         <figcaption>Drawn by Mapke</figcaption>
       </figure>
     </div>

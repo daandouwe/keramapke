@@ -28,3 +28,11 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
     Cross-Origin-Opener-Policy = "same-origin"
+
+# The photos in AVIF, the newer and lighter format that current browsers
+# use: say what they are, in case Netlify doesn't know the file type. Just
+# this folder, which scripts/check.py keeps for .avif files only.
+[[headers]]
+  for = "/images/avif/*"
+  [headers.values]
+    Content-Type = "image/avif"

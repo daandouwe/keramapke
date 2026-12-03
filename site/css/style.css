@@ -319,6 +319,12 @@ body {
   gap: clamp(0.75rem, 3vw, 2rem);
 }
 
+/* A photo, with smaller and lighter versions of it for the browser to choose
+   from (see the README) */
+picture {
+  display: block;
+}
+
 .photos img {
   display: block;
   width: 100%;
@@ -328,11 +334,11 @@ body {
 }
 
 /* a little wobbly, like the rest of her work */
-.photos img:first-child {
+.photos picture:first-child img {
   transform: rotate(-1.5deg);
 }
 
-.photos img:last-child {
+.photos picture:last-child img {
   transform: rotate(1.25deg);
 }
 

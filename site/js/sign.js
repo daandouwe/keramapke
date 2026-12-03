@@ -152,15 +152,21 @@ async function startWebGL(sign, button, front, back, startAngle, touched) {
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let lost = false;
 
-  function draw() {
-    if (lost) return;
+  // Fit the canvas's pixels to its size on the screen. True if they changed
+  // (which also clears it).
+  function fit() {
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr()));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr()));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    gl.viewport(0, 0, w, h);
+    if (canvas.width === w && canvas.height === h) return false;
+    canvas.width = w;
+    canvas.height = h;
+    return true;
+  }
+
+  function draw() {
+    if (lost) return;
+    fit();
+    gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const lift = LIFT * Math.abs(Math.sin(angle.value));
@@ -212,7 +218,7 @@ async function startWebGL(sign, button, front, back, startAngle, touched) {
     canvas.remove();
   });
   new ResizeObserver(() => {
-    draw();
+    if (fit()) draw();
     paint().then((sharper) => sharper && draw());
   }).observe(canvas);
 
@@ -223,7 +229,8 @@ async function startWebGL(sign, button, front, back, startAngle, touched) {
     turn(to, instantly = false) {
       angle.target = to;
       if (instantly || reduceMotion.matches) {
-        angle.value = angle.target;
+        if (angle.value === to && angle.velocity === 0) return;
+        angle.value = to;
         angle.velocity = 0;
         draw();
       } else {

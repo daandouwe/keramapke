@@ -241,16 +241,23 @@ function outwardNormal(points, i) {
 // so there the edge gets flatter.
 function edgeRadii(points, normals) {
   const n = points.length;
+  const reach = EDGE_RADIUS / 0.35; // wider across than this, and the edge is fully round
   const limit = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const [px, py] = points[i];
     const dx = -normals[i][0], dy = -normals[i][1];
-    // the distance straight across the slab from here
+    // the distance straight across the slab from here (if it is within reach)
     let across = Infinity;
     for (let j = 0; j < n; j++) {
       if (j === i || (j + 1) % n === i) continue;
       const [ax, ay] = points[j];
       const [bx, by] = points[(j + 1) % n];
+      if (
+        Math.min(ax, bx) > px + reach || Math.max(ax, bx) < px - reach ||
+        Math.min(ay, by) > py + reach || Math.max(ay, by) < py - reach
+      ) {
+        continue; // too far away to matter
+      }
       const ex = bx - ax, ey = by - ay;
       const den = dx * ey - dy * ex;
       if (Math.abs(den) < 1e-9) continue;

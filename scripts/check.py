@@ -77,6 +77,9 @@ DEPENDENCY_FILES = [
 
 LARGE_IMAGE_BYTES = 600_000
 
+# netlify.toml serves everything in this folder as image/avif.
+AVIF_DIR = SITE / "images" / "avif"
+
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.IGNORECASE)
 CSS_IMPORT = re.compile(r"""@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 CSS_LEGACY_CODE = re.compile(r"expression\s*\(|behavior\s*:|-moz-binding", re.IGNORECASE)
@@ -567,6 +570,8 @@ def main() -> int:
             report.error(rel(path), "hidden files are not published")
         elif path.suffix.lower() not in ALLOWED_SUFFIXES:
             report.error(rel(path), f"{path.suffix or 'files without an extension'} may not be published")
+        elif (path.parent == AVIF_DIR) != (path.suffix.lower() == ".avif"):
+            report.error(rel(path), f"AVIF files, and only those, go in {rel(AVIF_DIR)}/: netlify.toml serves that folder as image/avif")
         else:
             files.append(path)
 

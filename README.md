@@ -28,7 +28,8 @@ site/                  everything in here is public
   images/              the sign's front, its plain back and the shop's
                        "Coming soon!" back, the mug (and the mug knocked
                        over, for when you point at it), the words in the
-                       header, the photos, her drawing, the link previews
+                       header, the photos and her drawing (in avif/ too),
+                       the link previews
   favicon.*            the mug from the sign, as the tab icon
   apple-touch-icon.png the same mug, for Safari (favourites, share sheet)
   robots.txt           search engines welcome; where the sitemap is
@@ -67,6 +68,14 @@ place where they were taken. ImageOptim (Mac), squoosh.app or
 `exiftool -all= photo.jpg` all do this. Convert iPhone and iPad photos from
 Display P3 to sRGB first, or their colours look faded once the colour profile
 is gone. The check refuses photos that still carry metadata.
+
+Each photo is on the site in a few sizes, so a phone never downloads one made
+for a big screen: as JPEG, and as AVIF, a newer format of about half the size
+that current browsers pick instead. The AVIF versions go in
+`site/images/avif/`, and the page lists them all in a `<picture>` (see
+`site/work/index.html`); squoosh.app makes both formats. The big photo at the
+top of the work page has `fetchpriority="high"`, so it loads first; photos
+further down have `loading="lazy"`, so they load as you scroll to them.
 
 ## When a page changes
 
