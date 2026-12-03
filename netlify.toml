@@ -1,0 +1,29 @@
+# Netlify settings for keramapke.nl
+#
+# Keramapke is plain static files: Netlify publishes the site/ folder and
+# nothing else. On purpose there are no Netlify Functions, Edge Functions,
+# forms, build plugins, npm packages or environment variables, so there is
+# no server code, no login and no secret anywhere.
+#
+# The "build" only runs scripts/check.py, which enforces those rules. If a
+# change breaks one, the deploy fails and the live site stays as it was.
+
+[build]
+  publish = "site"
+  command = "python3 scripts/check.py"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Only the site's own stylesheets, images and fonts may load: no scripts
+    # at all, no forms, and no showing the site inside someone else's frame.
+    Content-Security-Policy = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    # Pre-launch: keep the site out of search results until the reveal.
+    # Delete this line at launch.
+    X-Robots-Tag = "noindex"

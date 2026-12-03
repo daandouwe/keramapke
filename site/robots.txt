@@ -1,0 +1,4 @@
+# Until launch, every page also sends "X-Robots-Tag: noindex" (see netlify.toml),
+# so search engines can visit but won't list the site yet.
+User-agent: *
+Allow: /

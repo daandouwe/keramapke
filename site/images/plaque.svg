@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200">
+  <!-- The lemon-shaped Kera Mapke Studio sign, with its two hanging holes. -->
+  <path d="M4 103c31-4 45-86 146-88 101-2 116 77 146 85-30 7-45 85-146 87C49 189 35 109 4 103z" fill="#fede25"/>
+  <path d="M58 58c21-21 52-30 88-31" fill="none" stroke="#fff4b0" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="36" cy="102" r="5.5" fill="#fffaf0"/>
+  <circle cx="264" cy="101" r="5.5" fill="#fffaf0"/>
+</svg>

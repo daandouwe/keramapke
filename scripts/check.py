@@ -1,0 +1,419 @@
+#!/usr/bin/env python3
+"""Safety check for the Keramapke site.
+
+Fails (exit code 1) as soon as the site would become anything more than
+plain static pages: scripts, forms, server code, files loaded from other
+websites, photos that still carry metadata (such as GPS location), broken
+links, and so on.
+
+Netlify runs this as the build command (see netlify.toml), so a commit that
+breaks a rule is never deployed. Run it yourself before pushing:
+
+    python3 scripts/check.py
+
+Standard library only: nothing to install, nothing to trust.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+
+# File types that may be published. Deliberately absent: .js and anything
+# else that runs code, plus source maps, archives and documents.
+ALLOWED_SUFFIXES = {
+    ".html", ".css", ".txt", ".xml",
+    ".svg", ".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".ico",
+    ".woff2",
+}
+
+# Junk that operating systems drop into folders. Git ignores it, so it is
+# never deployed; skip it when the check runs on a laptop.
+IGNORED_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
+
+# Elements that run code, collect input, pull in other documents, or hold
+# styles the Content-Security-Policy would block.
+FORBIDDEN_TAGS = {
+    "script", "form", "input", "textarea", "select",
+    "iframe", "frame", "frameset", "object", "embed", "applet", "portal",
+    "base", "style",
+}
+
+URL_ATTRIBUTES = {
+    "href", "src", "srcset", "action", "formaction", "poster", "data",
+    "background", "cite", "ping", "xlink:href",
+}
+
+# <link rel="..."> values that make the browser fetch something.
+RESOURCE_RELS = {
+    "stylesheet", "icon", "shortcut", "apple-touch-icon", "mask-icon",
+    "manifest", "preload", "prefetch", "modulepreload", "preconnect",
+    "dns-prefetch", "prerender",
+}
+
+# Netlify installs dependencies when it finds one of these files.
+DEPENDENCY_FILES = [
+    "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+    "bun.lockb", "deno.json", "requirements.txt", "Pipfile",
+    "pyproject.toml", "Gemfile", "go.mod", "composer.json",
+]
+
+LARGE_IMAGE_BYTES = 600_000
+
+CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)""", re.IGNORECASE)
+CSS_IMPORT = re.compile(r"""@import\s+(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+CSS_LEGACY_CODE = re.compile(r"expression\s*\(|behavior\s*:|-moz-binding", re.IGNORECASE)
+SVG_FORBIDDEN = re.compile(r"<\s*(script|foreignObject|iframe|embed|object|image)\b", re.IGNORECASE)
+SVG_HANDLER = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
+SVG_HREF = re.compile(r"""href\s*=\s*["']\s*([^"']*)""", re.IGNORECASE)
+
+
+class Report:
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+
+    def error(self, where: str, message: str) -> None:
+        self.errors.append(f"{where}: {message}")
+
+    def warn(self, where: str, message: str) -> None:
+        self.warnings.append(f"{where}: {message}")
+
+
+class Page(HTMLParser):
+    """Collects every start tag (with attributes and line) and every id."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.elements: list[tuple[str, dict[str, str], int]] = []
+        self.ids: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = {name.lower(): (value or "") for name, value in attrs}
+        self.elements.append((tag.lower(), attributes, self.getpos()[0]))
+        if attributes.get("id"):
+            self.ids.add(attributes["id"])
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+
+
+def rel(path: Path) -> str:
+    return path.relative_to(ROOT).as_posix()
+
+
+def clean_url(url: str) -> str:
+    # Browsers ignore tabs and newlines anywhere in a URL ("java\nscript:").
+    return re.sub(r"[\t\n\r]", "", url).strip()
+
+
+def url_kind(url: str) -> str:
+    """'local' (this site), 'external' (another site) or 'unsafe'."""
+    url = clean_url(url)
+    scheme = urlsplit(url).scheme.lower()
+    if scheme in {"javascript", "data", "vbscript", "file", "blob", "filesystem"}:
+        return "unsafe"
+    if scheme or url.startswith("//"):
+        return "external"
+    return "local"
+
+
+def resolve_local(url: str, base: Path) -> Path | None:
+    """Map a local URL to a path inside site/, or None if it escapes it."""
+    path = unquote(urlsplit(clean_url(url)).path)
+    target = SITE / path.lstrip("/") if path.startswith("/") else base.parent / path
+    target = Path(os.path.normpath(target))
+    if target != SITE and SITE not in target.parents:
+        return None
+    return target
+
+
+def served_file(target: Path, url_path: str) -> Path | None:
+    """The file Netlify serves for a URL path, or None if there is none."""
+    if url_path.endswith("/") or target == SITE:
+        candidates = [target / "index.html"]
+    else:
+        candidates = [target, target / "index.html", target.with_name(target.name + ".html")]
+    return next((c for c in candidates if c.is_file()), None)
+
+
+def check_resource(url: str, base: Path, where: str, report: Report) -> None:
+    """Anything the browser loads by itself must be a file on this site."""
+    kind = url_kind(url)
+    if kind == "unsafe":
+        report.error(where, f"{url[:40]!r}: only files from the site itself may be loaded")
+    elif kind == "external":
+        report.error(
+            where,
+            f"{url!r} loads from another website; put the file in site/ instead "
+            "(third-party requests share visitors' data, and the CSP blocks them anyway)",
+        )
+    elif not url.startswith("#"):
+        target = resolve_local(url, base)
+        if target is None or not target.is_file():
+            report.error(where, f"{url!r} does not exist in site/")
+
+
+def check_link(url: str, base: Path, pages: dict[Path, Page], where: str, report: Report) -> None:
+    kind = url_kind(url)
+    if kind == "unsafe":
+        return  # reported with the other attributes
+    parts = urlsplit(clean_url(url))
+    if kind == "external":
+        if parts.scheme.lower() not in {"https", "mailto", "tel"}:
+            report.error(where, f"link to {url!r}: use https://")
+        return
+    if not parts.path:
+        target_file: Path | None = base
+    else:
+        target = resolve_local(url, base)
+        target_file = served_file(target, unquote(parts.path)) if target else None
+        if target_file is None:
+            report.error(where, f"broken link: {url!r}")
+            return
+    if parts.fragment and target_file in pages and parts.fragment not in pages[target_file].ids:
+        report.error(where, f"link to {url!r}, but that page has no id={parts.fragment!r}")
+
+
+def check_html(path: Path, page: Page, pages: dict[Path, Page], report: Report) -> None:
+    for tag, attrs, line in page.elements:
+        where = f"{rel(path)}:{line}"
+        if tag in FORBIDDEN_TAGS:
+            report.error(where, f"<{tag}> is not allowed (no scripts, forms, embeds or inline styles)")
+        for name, value in attrs.items():
+            if name.startswith("on"):
+                report.error(where, f"{name}= is not allowed (no JavaScript)")
+            elif name == "style":
+                report.error(where, "style= is not allowed: put styling in css/style.css (the CSP blocks inline styles)")
+            elif name in URL_ATTRIBUTES and url_kind(value) == "unsafe":
+                report.error(where, f"{name}={value[:40]!r}: javascript:, data: and similar URLs are not allowed")
+        if tag == "img" and "alt" not in attrs:
+            report.error(where, '<img> needs alt text (alt="" if it is only decoration)')
+        for name in ("src", "poster"):
+            if name in attrs:
+                check_resource(attrs[name], path, where, report)
+        if "srcset" in attrs:
+            for candidate in attrs["srcset"].split(","):
+                url = candidate.strip().split(" ")[0]
+                if url:
+                    check_resource(url, path, where, report)
+        if tag == "link":
+            href = attrs.get("href", "")
+            if set(attrs.get("rel", "").lower().split()) & RESOURCE_RELS:
+                check_resource(href, path, where, report)
+            elif url_kind(href) == "external" and urlsplit(clean_url(href)).scheme.lower() != "https":
+                report.error(where, f"{href!r}: use https://")
+        if tag == "a" and "href" in attrs:
+            check_link(attrs["href"], path, pages, where, report)
+
+
+def check_css(path: Path, report: Report) -> None:
+    text = path.read_text(encoding="utf-8")
+    # Blank out comments but keep their newlines, so line numbers stay right.
+    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.DOTALL)
+    for match in list(CSS_URL.finditer(text)) + list(CSS_IMPORT.finditer(text)):
+        url = next(group for group in match.groups() if group is not None)
+        where = f"{rel(path)}:{text.count(chr(10), 0, match.start()) + 1}"
+        check_resource(url, path, where, report)
+    if CSS_LEGACY_CODE.search(text):
+        report.error(rel(path), "contains expression(), behavior: or -moz-binding, which can run code")
+
+
+def check_svg(path: Path, report: Report) -> None:
+    text = path.read_text(encoding="utf-8")
+    where = rel(path)
+    if SVG_FORBIDDEN.search(text):
+        report.error(where, "SVG contains a script, an embedded document or an image")
+    if SVG_HANDLER.search(text):
+        report.error(where, "SVG contains event handlers (on...=)")
+    urls = SVG_HREF.findall(text) + [next(g for g in m if g is not None) for m in CSS_URL.findall(text)]
+    for url in urls:
+        if not url.startswith("#"):
+            report.error(where, f"SVG refers to {url!r}; only references inside the SVG (#...) are allowed")
+
+
+def has_metadata(path: Path) -> bool:
+    """True if a photo still carries EXIF or XMP (camera, date, GPS location)."""
+    data = path.read_bytes()
+    suffix = path.suffix.lower()
+    if suffix in (".jpg", ".jpeg"):
+        i = 2
+        while i + 4 <= len(data) and data[i] == 0xFF:
+            marker = data[i + 1]
+            if marker == 0xDA:  # start of image data: no metadata after this
+                return False
+            length = int.from_bytes(data[i + 2:i + 4], "big")
+            body = data[i + 4:i + 2 + length]
+            if marker == 0xE1 and (body.startswith(b"Exif\x00") or body.startswith(b"http://ns.adobe.com/")):
+                return True
+            i += 2 + length
+        return False
+    if suffix == ".png":
+        i = 8
+        while i + 8 <= len(data):
+            length = int.from_bytes(data[i:i + 4], "big")
+            kind = data[i + 4:i + 8]
+            if kind == b"eXIf" or (kind == b"iTXt" and data[i + 8:i + 8 + length].startswith(b"XML:com.adobe.xmp")):
+                return True
+            i += 12 + length
+        return False
+    if suffix == ".webp":
+        i = 12
+        while i + 8 <= len(data):
+            kind = data[i:i + 4]
+            length = int.from_bytes(data[i + 4:i + 8], "little")
+            if kind in (b"EXIF", b"XMP "):
+                return True
+            i += 8 + length + (length & 1)
+        return False
+    if suffix == ".avif":
+        head = data[:65536]
+        return b"Exif" in head or b"application/rdf+xml" in head
+    return False
+
+
+def check_image(path: Path, report: Report) -> None:
+    if has_metadata(path):
+        report.error(
+            rel(path),
+            "photo still has EXIF/XMP metadata, which can include where it was taken. "
+            "Strip it first (ImageOptim, squoosh.app, or: exiftool -all= photo.jpg)",
+        )
+    size = path.stat().st_size
+    if size > LARGE_IMAGE_BYTES:
+        report.warn(rel(path), f"{size // 1000} KB is heavy for a web page; ~2000 px wide and under 500 KB is plenty")
+
+
+def check_netlify_toml(report: Report) -> None:
+    path = ROOT / "netlify.toml"
+    where = "netlify.toml"
+    if not path.is_file():
+        report.error(where, "missing")
+        return
+    text = path.read_text(encoding="utf-8")
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python < 3.11: check the text roughly
+        if not re.search(r'^\s*publish\s*=\s*"site/?"', text, re.MULTILINE):
+            report.error(where, 'publish must be "site"')
+        for table in ("functions", "edge_functions", "plugins", "context"):
+            if re.search(r"^\s*\[\[?\s*%s\b" % table, text, re.MULTILINE):
+                report.error(where, f"[{table}] is not allowed")
+        if "default-src 'none'" not in text:
+            report.error(where, "the Content-Security-Policy must start from default-src 'none'")
+        for loose in ("'unsafe-inline'", "'unsafe-eval'"):
+            if loose in text:
+                report.error(where, f"the Content-Security-Policy must not allow {loose}")
+        report.warn(where, "Python < 3.11, so netlify.toml was only checked roughly")
+        return
+
+    config = tomllib.loads(text)
+    if config.get("build", {}).get("publish", "").strip("/") != "site":
+        report.error(where, 'publish must be "site": only that folder may be public')
+    for key, what in (
+        ("functions", "no Netlify Functions"),
+        ("edge_functions", "no Edge Functions"),
+        ("plugins", "no build plugins"),
+        ("context", "the same settings for every deploy"),
+    ):
+        if key in config:
+            report.error(where, f"[{key}] is not allowed: {what}")
+    for rule in config.get("redirects", []):
+        to = str(rule.get("to", ""))
+        if re.match(r"(?i)(https?:)?//", to) and int(rule.get("status", 301)) == 200:
+            report.error(where, f"redirect to {to} with status 200 would make Netlify a proxy for another site")
+
+    values = next((r.get("values", {}) for r in config.get("headers", []) if r.get("for") == "/*"), None)
+    if values is None:
+        report.error(where, 'needs a [[headers]] rule for "/*" with the security headers')
+        return
+    csp = values.get("Content-Security-Policy", "")
+    tokens = csp.replace(";", " ").split()
+    if "default-src 'none'" not in csp:
+        report.error(where, "the Content-Security-Policy must start from default-src 'none'")
+    if "frame-ancestors 'none'" not in csp:
+        report.error(where, "the Content-Security-Policy must include frame-ancestors 'none'")
+    for loose in ("'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "*", "http:", "https:", "data:", "blob:"):
+        if loose in tokens:
+            report.error(where, f"the Content-Security-Policy must not allow {loose}")
+    if values.get("X-Content-Type-Options") != "nosniff":
+        report.error(where, "X-Content-Type-Options must be nosniff")
+    if "max-age" not in values.get("Strict-Transport-Security", ""):
+        report.error(where, "Strict-Transport-Security (HSTS) is missing")
+
+
+def check_repo(report: Report) -> None:
+    if (ROOT / "netlify").exists():
+        report.error("netlify/", "no Netlify Functions or Edge Functions: the site has no server code")
+    for name in DEPENDENCY_FILES:
+        if (ROOT / name).exists():
+            report.error(name, "the site has no dependencies (Netlify would install them on every deploy)")
+    for path in ROOT.rglob(".env*"):
+        if ".git" not in path.relative_to(ROOT).parts:
+            report.error(rel(path), "no secrets or environment files in this repository")
+    for name in ("_redirects", "_headers"):
+        if (SITE / name).exists():
+            report.error(f"site/{name}", "keep all Netlify settings in netlify.toml, where this check reads them")
+    for name in ("index.html", "404.html"):
+        if not (SITE / name).is_file():
+            report.error(f"site/{name}", "missing")
+
+
+def main() -> int:
+    report = Report()
+    check_repo(report)
+    check_netlify_toml(report)
+
+    files = []
+    for path in sorted(SITE.rglob("*")):
+        if path.name in IGNORED_NAMES or (path.is_dir() and not path.is_symlink()):
+            continue
+        if path.parent == SITE and path.name in ("_redirects", "_headers"):
+            continue  # already reported by check_repo
+        if path.is_symlink():
+            report.error(rel(path), "no symlinks in site/ (they can publish files from elsewhere)")
+        elif any(part.startswith(".") for part in path.relative_to(SITE).parts):
+            report.error(rel(path), "hidden files are not published")
+        elif path.suffix.lower() not in ALLOWED_SUFFIXES:
+            report.error(rel(path), f"{path.suffix or 'files without an extension'} may not be published")
+        else:
+            files.append(path)
+
+    pages: dict[Path, Page] = {}
+    for path in files:
+        if path.suffix.lower() == ".html":
+            page = Page()
+            page.feed(path.read_text(encoding="utf-8"))
+            page.close()
+            pages[path] = page
+    for path in files:
+        suffix = path.suffix.lower()
+        if suffix == ".html":
+            check_html(path, pages[path], pages, report)
+        elif suffix == ".css":
+            check_css(path, report)
+        elif suffix == ".svg":
+            check_svg(path, report)
+        elif suffix in (".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"):
+            check_image(path, report)
+
+    for warning in report.warnings:
+        print(f"warning: {warning}")
+    if report.errors:
+        print(f"\n{len(report.errors)} problem(s), so this must not be deployed:\n")
+        for error in report.errors:
+            print(f"  - {error}")
+        return 1
+    print(f"OK: {len(pages)} pages, {len(files)} files. Static, self-contained, nothing to run.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,21 @@
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Netlify CLI state (if anyone ever runs it locally)
+.netlify/
+
+# Never commit secrets or dependencies
+.env
+.env.*
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
