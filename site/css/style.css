@@ -1,468 +1,154 @@
 /*
-  Keramapke: placeholder styling.
-
-  The colours come from her work (the lemon cup and the Kera Mapke Studio
-  sign). Fonts, layout and the rest of the look get decided in the design
-  round, so treat everything here as a first sketch.
+  Keramapke, for now: one page with Mapke's studio sign on it. Click the
+  sign, or tab to it and press Enter, and it turns over: the back says
+  "Coming soon!". js/sign.js does the turning; without JavaScript the sign
+  is just a picture.
 
   The Content-Security-Policy only allows this file, so: no style=""
   attributes or <style> blocks in the HTML. Put all styling here.
 */
 
 :root {
-  --lemon: #fede25;
-  --lemon-soft: #fff5b8;
-  --sky: #bcd6f2;
-  --sky-soft: #e6f0fb;
-  --lilac: #c7ace5;
-  --lilac-deep: #8d6cc0;
-  --lilac-soft: #f1e9fa;
-  --leaf: #3e9a4f;
-  --cobalt: #2c4fb8;
+  --sky: #bcd6f2; /* the glaze of her periwinkle cup */
   --ink: #2b2341;
-  --ink-soft: #6b6380;
-  --cream: #fffaf0;
-
+  --cobalt: #2c4fb8;
   --font-display: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-
-  /* Hand-built, so nothing is perfectly square. */
-  --slab-1: 28px 36px 24px 40px / 38px 26px 36px 28px;
-  --slab-2: 38px 24px 40px 28px / 28px 40px 26px 36px;
-  --slab-3: 30px 40px 30px 24px / 40px 30px 24px 36px;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
 }
 
 html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--font-display);
+  line-height: 1.5;
 }
 
 body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
   margin: 0;
-  background: var(--cream);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 1.0625rem;
-  line-height: 1.6;
 }
 
 main {
-  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  /* the turning sign may reach past the edges of a small screen: cut it
+     off there instead of letting the page scroll sideways */
+  overflow: clip;
 }
 
-img {
+/* The studio sign. js/sign.js makes it a button that turns the sign over,
+   in 3D on a canvas when it can and in CSS (flat) when it can't. */
+
+.sign {
+  position: relative;
+  width: min(88vw, 100vh, 58rem);
+  width: min(88vw, 100svh, 58rem);
+  aspect-ratio: 1398 / 983;
+  transform: rotate(-2deg);
+}
+
+.sign-faces {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+.sign-faces img {
   display: block;
-  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+}
+
+.sign-faces .sign-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+.sign-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  perspective: 1800px;
+}
+
+.sign-button:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 0.5rem;
+}
+
+.sign-button[aria-pressed="true"] .sign-faces {
+  transform: rotateY(180deg);
+}
+
+/* The 3D version reaches 8% of the sign's width past it on every side
+   (MARGIN in js/sign.js), for the corners that swing out as it turns. */
+.sign-canvas {
+  position: absolute;
+  top: calc(-8% * 1398 / 983);
+  left: -8%;
+  width: 116%;
+  height: calc(100% + 16% * 1398 / 983);
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0.8rem 1rem rgb(31 50 120 / 20%));
+}
+
+.sign.is-3d .sign-canvas {
+  opacity: 1;
+}
+
+.sign.is-3d .sign-faces {
+  visibility: hidden;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Page not found */
+
+.lost {
+  align-content: center;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.lost img {
+  width: min(60vw, 16rem);
   height: auto;
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  font-weight: 800;
+.lost h1 {
+  margin: 1.5rem 0 0.25rem;
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
   line-height: 1.1;
-  letter-spacing: -0.01em;
 }
 
-h1 {
-  margin: 0 0 1rem;
-  font-size: clamp(2.25rem, 5vw, 3.5rem);
-}
-
-h2 {
-  margin: 0 0 1.25rem;
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-}
-
-a {
+.lost a {
   color: var(--cobalt);
-  text-decoration-thickness: 2px;
+  font-size: 1.15rem;
+  font-weight: 700;
   text-underline-offset: 0.2em;
 }
 
-a:hover {
-  text-decoration-style: wavy;
-}
-
-:focus-visible {
-  outline: 3px solid var(--cobalt);
-  outline-offset: 3px;
-}
-
-.wrap {
-  width: min(1120px, 100% - 2.5rem);
-  margin-inline: auto;
-}
-
-.skip-link {
-  position: absolute;
-  top: -4rem;
-  left: 1rem;
-  z-index: 10;
-  padding: 0.5rem 1rem;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--cream);
-}
-
-.skip-link:focus {
-  top: 1rem;
-}
-
-/* Header */
-
-.site-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 2rem;
-  padding-block: 1.25rem;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.6rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.logo img {
-  width: 56px;
-  transform: rotate(-10deg);
-  transition: transform 0.4s ease;
-}
-
-.logo:hover img {
-  transform: rotate(12deg);
-}
-
-.site-nav ul {
-  display: flex;
-  gap: 1.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.site-nav a {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.site-nav a:hover,
-.site-nav a[aria-current="page"] {
-  text-decoration-line: underline;
-  text-decoration-style: wavy;
-  text-decoration-color: var(--lilac-deep);
-  text-underline-offset: 0.4em;
-}
-
-/* Home: hero with the lemon sign */
-
-.hero {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  align-items: center;
-  gap: 2rem 3rem;
-  padding-block: 2.5rem 4rem;
-}
-
-.hero h1 {
-  font-size: clamp(2.6rem, 6.5vw, 4.75rem);
-  line-height: 1;
-}
-
-.intro {
-  max-width: 30ch;
-  font-size: 1.25rem;
-}
-
-.plaque {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 2;
-  transform: rotate(-5deg);
-}
-
-.plaque img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.plaque p {
-  position: relative;
-  margin: 0;
-  color: var(--lilac);
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 5.2vw, 3.6rem);
-  font-weight: 900;
-  line-height: 0.95;
-  text-align: center;
-  text-shadow: 0 0.05em 0 var(--lilac-deep), 0 0.1em 0.12em rgb(43 35 65 / 25%);
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
-}
-
-.center .buttons {
-  justify-content: center;
-}
-
-.button {
-  display: inline-block;
-  padding: 0.75rem 1.4rem;
-  border: 3px solid var(--cobalt);
-  border-radius: 999px;
-  background: var(--cobalt);
-  color: var(--cream);
-  font-family: var(--font-display);
-  font-weight: 800;
-  text-decoration: none;
-  transition: transform 0.2s ease;
-}
-
-.button:hover {
-  transform: rotate(-3deg);
-}
-
-.button-outline {
-  background: transparent;
-  color: var(--cobalt);
-}
-
-/* Sections */
-
-.section {
-  padding-block: 3rem;
-}
-
-.more {
-  margin-top: 2rem;
-  font-weight: 600;
-}
-
-.hello > * {
-  max-width: 46rem;
-}
-
-.hello p {
-  font-size: 1.15rem;
-}
-
-/* Pieces: placeholder tiles until there are photos.
-   A real photo later: <img class="photo" src="/images/..." alt="..." width="..." height="..."> */
-
-.pieces {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
-  gap: 2.5rem 2rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.photo {
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border-radius: var(--slab-1);
-  background: var(--lemon-soft) url("/images/lemon.svg") center / 45% no-repeat;
-  transition: transform 0.3s ease;
-}
-
-.pieces li:nth-child(3n + 2) .photo {
-  border-radius: var(--slab-2);
-  background-color: var(--sky-soft);
-}
-
-.pieces li:nth-child(3n) .photo {
-  border-radius: var(--slab-3);
-  background-color: var(--lilac-soft);
-}
-
-.pieces li:hover .photo {
-  transform: rotate(-2deg) scale(1.02);
-}
-
-.piece-name {
-  margin: 0.9rem 0 0;
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 800;
-}
-
-.piece-note {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
-}
-
-.lede {
-  max-width: 40rem;
-  margin: 0 0 2.5rem;
-  font-size: 1.2rem;
-}
-
-/* About */
-
-.about {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  align-items: start;
-  gap: 2.5rem;
-}
-
-.about .photo {
-  border-radius: var(--slab-2);
-  background-color: var(--lilac-soft);
-}
-
-.prose {
-  max-width: 38rem;
-}
-
-.prose p {
-  margin: 0 0 1rem;
-}
-
-.prose h2 {
-  margin-top: 2.5rem;
-}
-
-.note {
-  color: var(--ink-soft);
-  font-style: italic;
-}
-
-.contact-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.contact-list li {
-  margin: 0.25rem 0;
-  font-weight: 600;
-}
-
-/* Shop placeholder and 404 */
-
-.message {
-  max-width: 40rem;
-  padding-block: 3rem 4rem;
-  text-align: center;
-}
-
-.message img {
-  width: 11rem;
-  margin: 0 auto 1.5rem;
-  transform: rotate(-12deg);
-}
-
-/* Footer */
-
-.site-footer {
-  margin-top: 4rem;
-  padding-block: 2.5rem;
-  background: var(--lilac-soft);
-}
-
-.site-footer .wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 2rem;
-}
-
-.site-footer p {
-  margin: 0;
-}
-
-.footer-name {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 800;
-}
-
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.footer-small {
-  width: 100%;
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-}
-
-/* Small screens */
-
-@media (max-width: 760px) {
-  .hero {
-    grid-template-columns: 1fr;
-    padding-top: 1rem;
-  }
-
-  .plaque {
-    order: -1;
-    width: min(100%, 26rem);
-    margin-inline: auto;
-  }
-
-  .pieces {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.75rem 1rem;
-  }
-
-  .piece-name {
-    font-size: 1.05rem;
-  }
-
-  .about {
-    grid-template-columns: 1fr;
-  }
-
-  .about .photo {
-    max-width: 22rem;
-  }
-}
-
-/* Gentle wobble, but only for people who don't mind motion */
+/* A gentle sway, only for people who don't mind motion */
 
 @media (prefers-reduced-motion: no-preference) {
-  .plaque {
-    animation: wobble 7s ease-in-out infinite;
+  .sign {
+    animation: sway 7s ease-in-out infinite;
   }
 }
 
@@ -474,13 +160,13 @@ a:hover {
   }
 }
 
-@keyframes wobble {
+@keyframes sway {
   0%,
   100% {
-    transform: rotate(-5deg);
+    transform: rotate(-2deg);
   }
 
   50% {
-    transform: rotate(-1deg) translateY(-6px);
+    transform: rotate(1.5deg) translateY(-6px);
   }
 }

@@ -3,23 +3,24 @@
 The website of **Keramapke**, Mapke's ceramics studio (_keramiek_ + Mapke):
 funky, wobbly, colourful, and mostly lemons.
 
-**Status:** skeleton with placeholder content. The look is still to be
-designed; the shop is a placeholder.
+**Status:** a one-page "coming soon" site: Mapke's lemon-shaped studio sign
+on a sky-blue page. Click it and it turns over; the back says "Coming soon!".
 
 ## How it works
 
-Plain static pages, HTML and CSS only. Netlify publishes the `site/` folder
-and redeploys on every push to `main`, the same way as daandouwe.com.
+Plain static files: HTML, CSS and one small script. Netlify publishes the
+`site/` folder and redeploys on every push to `main`, the same way as
+daandouwe.com.
 
 ```
 site/                  everything in here is public
-  index.html           home
-  work/index.html      gallery
-  shop/index.html      "opening soon" placeholder
-  about/index.html     about + contact
+  index.html           the page: the studio sign
   404.html             page not found
   css/style.css        all styling
-  images/              logo drawings, later the photos
+  js/sign.js           turns the sign over: a 3D model drawn with WebGL
+  js/slab.js           that model: the sign's outline as a 1 cm slab
+  images/              both sides of the sign, the mug, the link preview
+  favicon.*            the mug from the sign, as the tab icon
 netlify.toml           Netlify settings and security headers
 scripts/check.py       safety check, runs before every deploy
 design/                reference photos and notes (not published)
@@ -31,6 +32,11 @@ Preview locally:
 python3 -m http.server --directory site 8000   # then open http://localhost:8000
 ```
 
+The sign's two sides are SVGs traced from a photo of the real sign
+(`design/reference/`). The back's "Coming soon!" is built from the letters
+on the front. Without WebGL the sign turns over flat, in CSS; without
+JavaScript it is just the picture of the front.
+
 Check before you push (Netlify runs the same check on every deploy):
 
 ```sh
@@ -41,7 +47,9 @@ python3 scripts/check.py
 
 The site is deliberately just files. There is:
 
-- no JavaScript, no forms, no login or admin page, no CMS;
+- no forms, no login or admin page, no CMS;
+- one script of our own, the turning sign: it loads nothing but the two
+  pictures already on the page, sends nothing anywhere and stores nothing;
 - no Netlify Functions, Edge Functions, Forms, Identity or build plugins;
 - no dependencies (nothing from npm or pip), so nothing to install or patch;
 - no secrets, API keys or environment variables anywhere;
@@ -54,14 +62,17 @@ script and the design folder are never served.
 
 Every response carries strict headers (see `netlify.toml`): a
 Content-Security-Policy that allows nothing but the site's own stylesheet,
-images and fonts (`default-src 'none'`, so even a stray script can't run),
+images, fonts and scripts (`default-src 'none'`: no inline code, no
+connections anywhere, and Trusted Types so a script can't turn text into
+HTML),
 HSTS, no framing, `nosniff`, a strict referrer policy, and a permissions
 policy that switches off camera, microphone, location and payments.
 
 `scripts/check.py` is Netlify's build command, so a change that breaks these
-rules fails the deploy instead of going live. It checks for scripts, forms,
-inline styles, files from other websites, server code, dependency files,
-secrets files, loosened headers and broken links.
+rules fails the deploy instead of going live. It checks for inline scripts,
+scripts that use the network or browser storage or build HTML from text,
+forms, inline styles, files from other websites, server code, dependency
+files, secrets files, loosened headers and broken links.
 
 It also refuses photos that still carry EXIF/XMP metadata: phone photos often
 contain the GPS location where they were taken (her home or studio). Strip it
@@ -120,5 +131,6 @@ Netlify's docs:
 - [ ] Real photos: metadata stripped, about 2000 px wide, under 500 KB each
 - [ ] Real texts, her Instagram handle and email address
 - [ ] Delete the `X-Robots-Tag` line in `netlify.toml`
-- [ ] Add a share image (`og:image`), `og:url`, a canonical link and a `sitemap.xml`
+- [x] Share image (`og:image`): the mug, `images/thumbnail.jpg`
+- [ ] Add `og:url`, a canonical link and a `sitemap.xml`
 - [ ] Run keramapke.nl through [MDN HTTP Observatory](https://developer.mozilla.org/en-US/observatory)

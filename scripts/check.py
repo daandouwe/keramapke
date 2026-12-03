@@ -2,9 +2,10 @@
 """Safety check for the Keramapke site.
 
 Fails (exit code 1) as soon as the site would become anything more than
-plain static pages: scripts, forms, server code, files loaded from other
-websites, photos that still carry metadata (such as GPS location), broken
-links, and so on.
+static pages with a little script of their own: server code, forms, files
+loaded from other websites, inline scripts, scripts that talk to the network
+or store anything, photos that still carry metadata (such as GPS location),
+broken links, and so on.
 
 Netlify runs this as the build command (see netlify.toml), so a commit that
 breaks a rule is never deployed. Run it yourself before pushing:
@@ -26,10 +27,11 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 
-# File types that may be published. Deliberately absent: .js and anything
-# else that runs code, plus source maps, archives and documents.
+# File types that may be published. Deliberately absent: anything that runs
+# code other than our own .js (which must live in site/js/ and pass
+# check_js), plus source maps, archives and documents.
 ALLOWED_SUFFIXES = {
-    ".html", ".css", ".txt", ".xml",
+    ".html", ".css", ".js", ".txt", ".xml",
     ".svg", ".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".ico",
     ".woff2",
 }
@@ -38,10 +40,11 @@ ALLOWED_SUFFIXES = {
 # never deployed; skip it when the check runs on a laptop.
 IGNORED_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
-# Elements that run code, collect input, pull in other documents, or hold
-# styles the Content-Security-Policy would block.
+# Elements that collect input, pull in other documents, or hold styles the
+# Content-Security-Policy would block. <script> is checked on its own: only
+# <script type="module" src="/js/..."> is allowed.
 FORBIDDEN_TAGS = {
-    "script", "form", "input", "textarea", "select",
+    "form", "input", "textarea", "select",
     "iframe", "frame", "frameset", "object", "embed", "applet", "portal",
     "base", "style",
 }
@@ -74,6 +77,26 @@ SVG_FORBIDDEN = re.compile(r"<\s*(script|foreignObject|iframe|embed|object|image
 SVG_HANDLER = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
 SVG_HREF = re.compile(r"""href\s*=\s*["']\s*([^"']*)""", re.IGNORECASE)
 
+# What the site's scripts may not do. They draw and react to clicks; they
+# don't talk to servers, keep data, write HTML from strings or run strings
+# as code.
+JS_FORBIDDEN = [
+    (re.compile(r"\beval\s*\(|\bFunction\s*\(|\bset(?:Timeout|Interval)\s*\(\s*[\"'`]"),
+     "runs text as code"),
+    (re.compile(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML|srcdoc|createContextualFragment|DOMParser)\b"
+                r"|\bdocument\s*\.\s*write"),
+     "makes HTML from text (use textContent and createElement)"),
+    (re.compile(r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|RTCPeerConnection|WebTransport)\b"),
+     "talks to the network"),
+    (re.compile(r"\b(?:localStorage|sessionStorage|indexedDB|caches)\b|\bdocument\s*\.\s*cookie"),
+     "stores data in the visitor's browser"),
+    (re.compile(r"\bimport\s*\(|\bimportScripts\b|\b(?:Shared)?Worker\b|\bserviceWorker\b"),
+     "loads more code at run time"),
+]
+JS_IMPORT = re.compile(r"""\b(?:import|export)\b[^;'"`]*?\bfrom\s*(["'])(.*?)\1|\bimport\s*(["'])(.*?)\3""")
+# A string or a comment; comments are blanked before JS_FORBIDDEN looks.
+JS_TOKENS = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(//[^\n]*|/\*.*?\*/)""", re.DOTALL)
+
 
 class Report:
     def __init__(self) -> None:
@@ -88,18 +111,31 @@ class Report:
 
 
 class Page(HTMLParser):
-    """Collects every start tag (with attributes and line) and every id."""
+    """Collects every start tag (with attributes and line), every id, and the
+    lines of <script> elements that have code inside them."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.elements: list[tuple[str, dict[str, str], int]] = []
         self.ids: set[str] = set()
+        self.inline_scripts: list[int] = []
+        self._script_line: int | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {name.lower(): (value or "") for name, value in attrs}
         self.elements.append((tag.lower(), attributes, self.getpos()[0]))
         if attributes.get("id"):
             self.ids.add(attributes["id"])
+        if tag.lower() == "script":
+            self._script_line = self.getpos()[0]
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "script":
+            self._script_line = None
+
+    def handle_data(self, data: str) -> None:
+        if self._script_line is not None and data.strip():
+            self.inline_scripts.append(self._script_line)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
@@ -186,10 +222,12 @@ def check_html(path: Path, page: Page, pages: dict[Path, Page], report: Report) 
     for tag, attrs, line in page.elements:
         where = f"{rel(path)}:{line}"
         if tag in FORBIDDEN_TAGS:
-            report.error(where, f"<{tag}> is not allowed (no scripts, forms, embeds or inline styles)")
+            report.error(where, f"<{tag}> is not allowed (no forms, embeds or inline styles)")
+        if tag == "script":
+            check_script_tag(attrs, where, report)
         for name, value in attrs.items():
             if name.startswith("on"):
-                report.error(where, f"{name}= is not allowed (no JavaScript)")
+                report.error(where, f"{name}= is not allowed (no inline JavaScript: put it in site/js/)")
             elif name == "style":
                 report.error(where, "style= is not allowed: put styling in css/style.css (the CSP blocks inline styles)")
             elif name in URL_ATTRIBUTES and url_kind(value) == "unsafe":
@@ -212,6 +250,17 @@ def check_html(path: Path, page: Page, pages: dict[Path, Page], report: Report) 
                 report.error(where, f"{href!r}: use https://")
         if tag == "a" and "href" in attrs:
             check_link(attrs["href"], path, pages, where, report)
+    for line in page.inline_scripts:
+        report.error(f"{rel(path)}:{line}", "no code inside <script>: put it in a file in site/js/")
+
+
+def check_script_tag(attrs: dict[str, str], where: str, report: Report) -> None:
+    src = attrs.get("src", "")
+    if attrs.get("type") != "module" or not src.startswith("/js/") or not src.endswith(".js"):
+        report.error(where, 'only <script type="module" src="/js/....js"></script> is allowed')
+    extra = set(attrs) - {"type", "src"}
+    if extra:
+        report.error(where, f"<script> may not have {', '.join(sorted(extra))}")
 
 
 def check_css(path: Path, report: Report) -> None:
@@ -226,6 +275,26 @@ def check_css(path: Path, report: Report) -> None:
         report.error(rel(path), "contains expression(), behavior: or -moz-binding, which can run code")
 
 
+def check_js(path: Path, report: Report) -> None:
+    where = rel(path)
+    if path.parent != SITE / "js":
+        report.error(where, "scripts belong in site/js/")
+    text = path.read_text(encoding="utf-8")
+    # blank out comments (keeping line numbers), so the rules below look at
+    # the code itself, strings included
+    code = JS_TOKENS.sub(lambda m: m.group(1) or re.sub(r"[^\n]", " ", m.group(2)), text)
+    for pattern, what in JS_FORBIDDEN:
+        for match in pattern.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            report.error(f"{where}:{line}", f"{match.group(0).strip()!r} {what}; the site's scripts may not")
+    for match in JS_IMPORT.finditer(code):
+        spec = match.group(2) if match.group(2) is not None else match.group(4)
+        line = code.count("\n", 0, match.start()) + 1
+        target = resolve_local(spec, path) if spec.startswith(("./", "../")) else None
+        if target is None or target.suffix != ".js" or not target.is_file():
+            report.error(f"{where}:{line}", f"imports {spec!r}: only the site's own scripts (./name.js) may be imported")
+
+
 def check_svg(path: Path, report: Report) -> None:
     text = path.read_text(encoding="utf-8")
     where = rel(path)
@@ -233,7 +302,10 @@ def check_svg(path: Path, report: Report) -> None:
         report.error(where, "SVG contains a script, an embedded document or an image")
     if SVG_HANDLER.search(text):
         report.error(where, "SVG contains event handlers (on...=)")
-    urls = SVG_HREF.findall(text) + [next(g for g in m if g is not None) for m in CSS_URL.findall(text)]
+    # finditer, not findall: findall reports groups that didn't match as "" instead of None
+    urls = SVG_HREF.findall(text) + [
+        next(g for g in m.groups() if g is not None) for m in CSS_URL.finditer(text)
+    ]
     for url in urls:
         if not url.startswith("#"):
             report.error(where, f"SVG refers to {url!r}; only references inside the SVG (#...) are allowed")
@@ -340,9 +412,14 @@ def check_netlify_toml(report: Report) -> None:
         report.error(where, "the Content-Security-Policy must start from default-src 'none'")
     if "frame-ancestors 'none'" not in csp:
         report.error(where, "the Content-Security-Policy must include frame-ancestors 'none'")
-    for loose in ("'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "*", "http:", "https:", "data:", "blob:"):
+    for loose in ("'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "'wasm-unsafe-eval'", "'strict-dynamic'",
+                  "*", "http:", "https:", "data:", "blob:"):
         if loose in tokens:
             report.error(where, f"the Content-Security-Policy must not allow {loose}")
+    directives = {d.split()[0]: d.split()[1:] for d in csp.split(";") if d.split()}
+    for name in ("script-src", "script-src-elem", "script-src-attr", "worker-src", "connect-src"):
+        if name in directives and set(directives[name]) - {"'self'", "'none'"}:
+            report.error(where, f"{name} may only allow 'self' (the site's own files)")
     if values.get("X-Content-Type-Options") != "nosniff":
         report.error(where, "X-Content-Type-Options must be nosniff")
     if "max-age" not in values.get("Strict-Transport-Security", ""):
@@ -399,6 +476,8 @@ def main() -> int:
             check_html(path, pages[path], pages, report)
         elif suffix == ".css":
             check_css(path, report)
+        elif suffix == ".js":
+            check_js(path, report)
         elif suffix == ".svg":
             check_svg(path, report)
         elif suffix in (".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"):
@@ -411,7 +490,7 @@ def main() -> int:
         for error in report.errors:
             print(f"  - {error}")
         return 1
-    print(f"OK: {len(pages)} pages, {len(files)} files. Static, self-contained, nothing to run.")
+    print(f"OK: {len(pages)} pages, {len(files)} files. Static and self-contained: nothing runs on a server.")
     return 0
 
 
