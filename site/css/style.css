@@ -265,9 +265,10 @@ body {
   outline-offset: 0.3rem;
 }
 
-/* About */
+/* About and work */
 
-.about {
+.about,
+.work {
   max-width: 60rem;
   margin: 0 auto;
   padding: calc(var(--bar) + 2rem) var(--edge) 4rem;
@@ -296,28 +297,75 @@ body {
   transform: rotate(1.25deg);
 }
 
-.about-text {
+.prose {
   max-width: 34rem;
   margin: clamp(2rem, 6vw, 3.25rem) auto 0;
   font-size: clamp(1.05rem, 2.4vw, 1.2rem);
   line-height: 1.6;
 }
 
-.about-text p {
+.prose p {
   margin: 0 0 1em;
 }
 
-.about-text .lead {
+.prose .lead {
   color: var(--violet);
   font-size: 1.45em;
   font-weight: 800;
   line-height: 1.25;
 }
 
-.about-text a {
+.prose a {
   color: var(--cobalt);
   font-weight: 700;
   text-underline-offset: 0.2em;
+}
+
+/* Work: her cups in a row, then a pair: a stack of them in the sun, and in
+   a drawing of hers, which has a white border like a print */
+
+.work-hero,
+.pair img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(0.6rem, 1.5vw, 1.1rem);
+  box-shadow: 0 0.8rem 1.6rem rgb(31 50 120 / 18%);
+}
+
+.work-hero {
+  transform: rotate(-0.75deg);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: clamp(0.75rem, 3vw, 2rem);
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.pair figure {
+  margin: 0;
+}
+
+.pair img {
+  transform: rotate(1.25deg);
+}
+
+.pair .drawing img {
+  box-sizing: border-box;
+  padding: clamp(0.35rem, 1.3vw, 0.85rem);
+  border-radius: 0.25rem;
+  background: #fffdf4;
+  transform: rotate(-1.5deg);
+}
+
+.pair figcaption {
+  margin-top: 0.9rem;
+  font-size: clamp(0.95rem, 2.2vw, 1.05rem);
+  font-weight: 700;
+  text-align: center;
 }
 
 .visually-hidden {
@@ -327,6 +375,15 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The smallest phones: a smaller cup and words, so the header fits */
+
+@media (max-width: 22rem) {
+  :root {
+    --cup: 3.25rem;
+    --word: 1.9rem;
+  }
 }
 
 /* Page not found */
