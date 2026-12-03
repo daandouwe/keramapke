@@ -3,8 +3,11 @@
 The website of **Keramapke**, Mapke's ceramics studio (_keramiek_ + Mapke):
 funky, wobbly, colourful, and mostly lemons.
 
-**Status:** a one-page "coming soon" site: Mapke's lemon-shaped studio sign
-on a sky-blue page. Click it and it turns over; the back says "Coming soon!".
+**Status:** a small "coming soon" site on a sky-blue page. The home page has
+Mapke's lemon-shaped studio sign: click it and it turns over, and the back
+says "Coming soon!". There is an about page with her photos, and a shop page
+that is coming soon. Every page has the cup from the sign (home) and "shop"
+and "about" in the sign's own letters.
 
 ## How it works
 
@@ -14,12 +17,15 @@ daandouwe.com.
 
 ```
 site/                  everything in here is public
-  index.html           the page: the studio sign
+  index.html           home: the studio sign, and Instagram
+  about/index.html     about Mapke, with two photos
+  shop/index.html      the shop: coming soon
   404.html             page not found
   css/style.css        all styling
   js/sign.js           turns the sign over: a 3D model drawn with WebGL
   js/slab.js           that model: the sign's outline as a 1 cm slab
-  images/              both sides of the sign, the mug, the link preview
+  images/              both sides of the sign, the mug, the words in the
+                       header, the photos, the link preview
   favicon.*            the mug from the sign, as the tab icon
 netlify.toml           Netlify settings and security headers
 scripts/check.py       safety check, runs before every deploy
@@ -33,8 +39,9 @@ python3 -m http.server --directory site 8000   # then open http://localhost:8000
 ```
 
 The sign's two sides are SVGs traced from a photo of the real sign
-(`design/reference/`). The back's "Coming soon!" is built from the letters
-on the front. Without WebGL the sign turns over flat, in CSS; without
+(`design/reference/`). The back's "Coming soon!" and the header's "shop" and
+"about" are built from the letters on the front; the header's letters are a
+deeper shade of her lilac, so they read on the sky blue. Without WebGL the sign turns over flat, in CSS; without
 JavaScript it is just the picture of the front.
 
 Check before you push (Netlify runs the same check on every deploy):
@@ -55,7 +62,7 @@ The site is deliberately just files. There is:
 - no secrets, API keys or environment variables anywhere;
 - no cookies, analytics or third-party requests: styles, images and fonts all
   come from the site itself, so visitors aren't tracked and no cookie banner
-  is needed.
+  is needed. Instagram is only linked to; nothing is loaded from it.
 
 Only `site/` is published, so this README, the Netlify settings, the check
 script and the design folder are never served.
@@ -128,8 +135,10 @@ Netlify's docs:
 
 ## Launch checklist
 
-- [ ] Real photos: metadata stripped, about 2000 px wide, under 500 KB each
-- [ ] Real texts, her Instagram handle and email address
+- [x] About page: her photos (metadata stripped) and text, adapted from her
+      Instagram announcement
+- [x] Instagram link, @keramapke
+- [ ] An email address, once she has one
 - [ ] Delete the `X-Robots-Tag` line in `netlify.toml`
 - [x] Share image (`og:image`): the mug, `images/thumbnail.jpg`
 - [ ] Add `og:url`, a canonical link and a `sitemap.xml`

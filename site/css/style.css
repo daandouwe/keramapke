@@ -1,8 +1,8 @@
 /*
-  Keramapke, for now: one page with Mapke's studio sign on it. Click the
-  sign, or tab to it and press Enter, and it turns over: the back says
-  "Coming soon!". js/sign.js does the turning; without JavaScript the sign
-  is just a picture.
+  Keramapke, for now: a home page with Mapke's studio sign on it, an about
+  page, and a shop that is coming soon. Click the sign on the home page, or
+  tab to it and press Enter, and it turns over: the back says "Coming soon!".
+  js/sign.js does the turning; without JavaScript the sign is just a picture.
 
   The Content-Security-Policy only allows this file, so: no style=""
   attributes or <style> blocks in the HTML. Put all styling here.
@@ -12,7 +12,15 @@
   --sky: #bcd6f2; /* the glaze of her periwinkle cup */
   --ink: #2b2341;
   --cobalt: #2c4fb8;
+  --violet: #4a2d7c; /* the cut side of the letters in the header */
+  --lemon: #fdd919;
   --font-display: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+
+  /* The header: the cup on the left (home), the words on the right. */
+  --edge: clamp(0.9rem, 2.5vw, 1.75rem);
+  --cup: clamp(3.75rem, 9vw, 5.5rem);
+  --word: clamp(2.2rem, 5.5vw, 3.1rem); /* height of the word pictures */
+  --bar: calc(var(--edge) + max(var(--word), var(--cup) * 0.6)); /* the room the header takes */
 }
 
 html {
@@ -23,10 +31,81 @@ html {
 }
 
 body {
+  position: relative;
   margin: 0;
 }
 
-main {
+/* Header, on every page */
+
+.site-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: var(--edge) var(--edge) 0;
+  /* only the links take clicks: the space between them belongs to the page */
+  pointer-events: none;
+}
+
+.site-header a {
+  position: relative;
+  z-index: 0;
+  display: block;
+  border-radius: 0.75rem;
+  pointer-events: auto;
+}
+
+.site-header img {
+  display: block;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.site-header a:hover img {
+  transform: translateY(-2px) rotate(-3deg);
+}
+
+.home img {
+  width: var(--cup);
+  height: auto;
+}
+
+.site-nav ul {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 3vw, 1.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-nav img {
+  width: auto;
+  height: var(--word);
+}
+
+/* The page you are on: a lemon swash behind the bottom of its word. (The
+   word pictures put the baseline at 68% of their height.) */
+.site-nav a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 47%;
+  right: 7%;
+  left: 1%;
+  height: 25%;
+  border-radius: 1rem;
+  background: var(--lemon);
+  transform: rotate(-2deg);
+}
+
+/* Home and shop: one thing in the middle of the screen */
+
+.stage {
   display: grid;
   place-items: center;
   min-height: 100vh;
@@ -36,15 +115,24 @@ main {
   overflow: clip;
 }
 
-/* The studio sign. js/sign.js makes it a button that turns the sign over,
-   in 3D on a canvas when it can and in CSS (flat) when it can't. */
+/* The studio sign. On the home page js/sign.js makes it a button that turns
+   the sign over, in 3D on a canvas when it can and in CSS (flat) when it
+   can't. It keeps clear of the header and footer, above and below. */
 
 .sign {
   position: relative;
-  width: min(88vw, 100vh, 58rem);
-  width: min(88vw, 100svh, 58rem);
+  width: min(88vw, (100vh - 2 * var(--bar) - 2rem) * 1.42, 58rem);
+  width: min(88vw, (100svh - 2 * var(--bar) - 2rem) * 1.42, 58rem);
   aspect-ratio: 1398 / 983;
   transform: rotate(-2deg);
+}
+
+/* the shop: the back of the sign, as a picture */
+.sign > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0.8rem 1rem rgb(31 50 120 / 20%));
 }
 
 .sign-faces {
@@ -107,6 +195,104 @@ main {
 
 .sign.is-3d .sign-faces {
   visibility: hidden;
+}
+
+/* Footer on the home page: Instagram */
+
+.site-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--edge) var(--edge);
+  pointer-events: none;
+}
+
+.instagram {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem 0.35rem 0.6rem;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.instagram svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.instagram:hover {
+  background: rgb(255 255 255 / 35%);
+  color: var(--violet);
+}
+
+.site-header a:focus-visible,
+.instagram:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 0.3rem;
+}
+
+/* About */
+
+.about {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: calc(var(--bar) + 2rem) var(--edge) 4rem;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(0.75rem, 3vw, 2rem);
+}
+
+.photos img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(0.6rem, 1.5vw, 1.1rem);
+  box-shadow: 0 0.8rem 1.6rem rgb(31 50 120 / 18%);
+}
+
+/* a little wobbly, like the rest of her work */
+.photos img:first-child {
+  transform: rotate(-1.5deg);
+}
+
+.photos img:last-child {
+  transform: rotate(1.25deg);
+}
+
+.about-text {
+  max-width: 34rem;
+  margin: clamp(2rem, 6vw, 3.25rem) auto 0;
+  font-size: clamp(1.05rem, 2.4vw, 1.2rem);
+  line-height: 1.6;
+}
+
+.about-text p {
+  margin: 0 0 1em;
+}
+
+.about-text .lead {
+  color: var(--violet);
+  font-size: 1.45em;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.about-text a {
+  color: var(--cobalt);
+  font-weight: 700;
+  text-underline-offset: 0.2em;
 }
 
 .visually-hidden {
