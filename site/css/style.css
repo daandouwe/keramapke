@@ -1,8 +1,9 @@
 /*
-  Keramapke, for now: a home page with Mapke's studio sign on it, an about
-  page, and a shop that is coming soon. Click the sign on the home page, or
-  tab to it and press Enter, and it turns over: the back says "Coming soon!".
-  js/sign.js does the turning; without JavaScript the sign is just a picture.
+  Keramapke, for now: a home page with Mapke's studio sign on it, her work,
+  an about page, and a shop that is coming soon. Click the sign, or tab to it
+  and press Enter, and it turns over. On the shop it starts on its back,
+  which says "Coming soon!". js/sign.js does the turning; without JavaScript
+  the sign is just a picture.
 
   The Content-Security-Policy only allows this file, so: no style=""
   attributes or <style> blocks in the HTML. Put all styling here.
@@ -140,9 +141,10 @@ body {
   overflow: clip;
 }
 
-/* The studio sign. On the home page js/sign.js makes it a button that turns
-   the sign over, in 3D on a canvas when it can and in CSS (flat) when it
-   can't. It keeps clear of the header and footer, above and below. */
+/* The studio sign, on the home page and the shop. js/sign.js makes it a
+   button that turns the sign over, in 3D on a canvas when it can and in CSS
+   (flat) when it can't. It keeps clear of the header and footer, above and
+   below. */
 
 .sign {
   position: relative;
@@ -150,14 +152,6 @@ body {
   width: min(88vw, (100svh - 2 * var(--bar) - 2rem) * 1.42, 58rem);
   aspect-ratio: 1398 / 983;
   transform: rotate(-2deg);
-}
-
-/* the shop: the back of the sign, as a picture */
-.sign > img {
-  display: block;
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 0.8rem 1rem rgb(31 50 120 / 20%));
 }
 
 .sign-faces {
@@ -201,8 +195,20 @@ body {
   transform: rotateY(180deg);
 }
 
+/* The shop's sign starts on its back ("Coming soon!"), and turns on the same
+   way to its front. */
+.sign[data-start="back"] .sign-faces {
+  transform: rotateY(180deg);
+}
+
+.sign[data-start="back"] .sign-button[aria-pressed="true"] .sign-faces {
+  transform: rotateY(360deg);
+}
+
 /* The 3D version reaches 8% of the sign's width past it on every side
-   (MARGIN in js/sign.js), for the corners that swing out as it turns. */
+   (MARGIN in js/sign.js), for the corners that swing out as it turns. It is
+   ready a moment after the page, and fades in over the pictures, which look
+   just the same, with its shadow. */
 .sign-canvas {
   position: absolute;
   top: calc(-8% * 1398 / 983);
@@ -212,6 +218,7 @@ body {
   pointer-events: none;
   opacity: 0;
   filter: drop-shadow(0 0.8rem 1rem rgb(31 50 120 / 20%));
+  transition: opacity 0.4s;
 }
 
 .sign.is-3d .sign-canvas {
@@ -220,6 +227,7 @@ body {
 
 .sign.is-3d .sign-faces {
   visibility: hidden;
+  transition: visibility 0s 0.4s;
 }
 
 /* Footer on the home page: Instagram */

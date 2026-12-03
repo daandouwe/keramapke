@@ -4,10 +4,11 @@ The website of **Keramapke**, Mapke's ceramics studio (_keramiek_ + Mapke):
 funky, wobbly, colourful, and mostly lemons.
 
 The home page has Mapke's lemon-shaped studio sign: click it and it turns
-over, and the back says "Coming soon!". There is a work page with her coffee
-cups (and one of her drawings), an about page with her photos, and a shop
-page that is coming soon. Every page has the cup from the sign (home) and
-"work", "shop" and "about" in the sign's own letters.
+over. There is a work page with her coffee cups (and one of her drawings),
+an about page with her photos, and a shop page that is coming soon: the same
+sign, showing a back that says "Coming soon!" first. Every page has the cup
+from the sign (home) and "work", "shop" and "about" in the sign's own
+letters.
 
 ## How it works
 
@@ -24,7 +25,8 @@ site/                  everything in here is public
   css/style.css        all styling
   js/sign.js           turns the sign over: a 3D model drawn with WebGL
   js/slab.js           that model: the sign's outline as a 1 cm slab
-  images/              both sides of the sign, the mug (and the mug knocked
+  images/              the sign's front, its plain back and the shop's
+                       "Coming soon!" back, the mug (and the mug knocked
                        over, for when you point at it), the words in the
                        header, the photos, her drawing, the link previews
   favicon.*            the mug from the sign, as the tab icon
@@ -42,12 +44,14 @@ Preview locally:
 python3 -m http.server --directory site 8000   # then open http://localhost:8000
 ```
 
-The sign's two sides are SVGs traced from a photo of the real sign
-(`design/reference/`). The back's "Coming soon!" and the header's "work",
-"shop" and "about" are built from the letters on the front (the W is her M
-upside down); the header's letters are a deeper shade of her lilac, so they
-read on the sky blue. Without WebGL the sign turns over flat, in CSS; without
-JavaScript it is just the picture of the front.
+The sign's front is an SVG traced from a photo of the real sign
+(`design/reference/`); its backs have the same outline, mirrored. The
+"Coming soon!" and the header's "work", "shop" and "about" are built from the
+letters on the front (the W is her M upside down); the header's letters are a
+deeper shade of her lilac, so they read on the sky blue. The 3D sign starts
+once the page has loaded. Until then, and without WebGL, the sign turns over
+flat, in CSS; without JavaScript it is just the picture of the side it
+starts on.
 
 Check before you push. Netlify runs the same check on every deploy, and a
 change that fails it doesn't go live:

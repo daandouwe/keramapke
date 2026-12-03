@@ -4,8 +4,8 @@
 # nothing else. On purpose there are no Netlify Functions, Edge Functions,
 # forms, build plugins, npm packages or environment variables, so there is
 # no server code, no login and no secret anywhere. The one script, the
-# studio sign on the home page that turns over (site/js/), runs in the
-# visitor's browser and talks to nothing.
+# studio sign that turns over on the home page and the shop (site/js/),
+# runs in the visitor's browser and talks to nothing.
 #
 # The "build" only runs scripts/check.py, which enforces those rules. If a
 # change breaks one, the deploy fails and the live site stays as it was.

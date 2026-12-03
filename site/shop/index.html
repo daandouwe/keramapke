@@ -21,6 +21,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/sign.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -34,9 +35,12 @@
     </nav>
   </header>
   <main class="stage">
-    <h1 class="visually-hidden">Shop</h1>
-    <div class="sign">
-      <img src="/images/sign-back.svg" alt="The shop is coming soon!" width="1398" height="983">
+    <h1 class="visually-hidden">Shop: coming soon</h1>
+    <div class="sign" data-sign data-start="back">
+      <div class="sign-faces">
+        <img src="/images/sign-front.svg" alt="" data-says="The other side says: kera mapke studio." width="1398" height="983" fetchpriority="low">
+        <img class="sign-back" src="/images/sign-coming-soon.svg" alt="The shop is coming soon!" data-says="This side says: Coming soon!" width="1398" height="983" fetchpriority="high">
+      </div>
     </div>
   </main>
 </body>

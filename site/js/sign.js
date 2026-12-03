@@ -1,10 +1,14 @@
-// The studio sign on the home page turns over when you click it, or press
-// Enter or Space on it. The back says "Coming soon!".
+// The studio sign turns over when you click it, or press Enter or Space on
+// it. The home page shows its front, "kera mapke studio", and its back is
+// plain glaze. The shop shows another back first, which says "Coming soon!":
+// there the sign has data-start="back".
 //
 // It is drawn as a small 3D model (slab.js) with plain WebGL, so it has a
 // real edge and is shaded as it turns. The two faces are the pictures that
-// are already on the page. Without WebGL it turns over in CSS instead (flat,
-// no edge), and without JavaScript it is just the picture of the front.
+// are already on the page. The model is set up only once the page has
+// loaded, and in small steps, so the page never waits for it. Until it is
+// ready, and without WebGL, the sign turns over in CSS instead (flat, no
+// edge). Without JavaScript it is just the picture of the side it starts on.
 //
 // This script only draws: it loads nothing but those two pictures, sends
 // nothing anywhere and stores nothing.
@@ -28,6 +32,7 @@ if (sign) setUp(sign);
 function setUp(sign) {
   const faces = sign.querySelector(".sign-faces");
   const [front, back] = faces.querySelectorAll("img");
+  const startsOnBack = sign.dataset.start === "back";
   const button = document.createElement("button");
   button.type = "button";
   button.className = "sign-button";
@@ -35,33 +40,44 @@ function setUp(sign) {
   const label = document.createElement("span");
   label.className = "visually-hidden";
   label.textContent = "Turn the studio sign over";
-  front.alt = ""; // the button's label says it now
+  // The button's label says it now, and the status line says what is on the
+  // side that turns to you (the pictures' data-says).
+  front.alt = "";
+  back.alt = "";
   button.append(label, faces);
   const status = document.createElement("p");
   status.className = "visually-hidden";
   status.setAttribute("aria-live", "polite");
   sign.append(button, status);
 
-  let turned = false;
+  let turned = false; // from the side it started on
+  let touched = false; // someone has pointed at it, tapped it or tabbed to it
   let model = null;
+  // The 3D model's angle counts half turns on from the side it started on,
+  // so the first turn always goes the same way.
+  const angle = () => Math.PI * (Number(startsOnBack) + Number(turned));
   button.addEventListener("click", () => {
     turned = !turned;
     button.setAttribute("aria-pressed", String(turned));
-    status.textContent = turned ? "The back of the sign says: Coming soon!" : "";
-    if (model) model.turn(turned);
+    status.textContent = (turned === startsOnBack ? front : back).dataset.says ?? "";
+    if (model) model.turn(angle());
   });
+  for (const type of ["pointerdown", "pointermove", "focus"]) {
+    button.addEventListener(type, () => (touched = true));
+  }
 
-  startWebGL(sign, button, front, back)
+  startWebGL(sign, button, front, back, angle(), () => touched)
     .then((m) => {
       model = m;
-      model.turn(turned, true);
+      model.turn(angle(), true);
     })
     .catch((error) => {
       console.info("The sign turns over without 3D:", error.message);
     });
 }
 
-async function startWebGL(sign, button, front, back) {
+async function startWebGL(sign, button, front, back, startAngle, touched) {
+  await pageLoaded();
   await Promise.all([front.decode(), back.decode()]);
   const canvas = document.createElement("canvas");
   canvas.className = "sign-canvas";
@@ -70,7 +86,8 @@ async function startWebGL(sign, button, front, back) {
   if (!gl) throw new Error("WebGL 2 is not available");
   sign.append(canvas);
 
-  const program = createProgram(gl);
+  const program = await createProgram(gl);
+  await breather();
   const uniform = (name) => gl.getUniformLocation(program, name);
   const slab = buildSlab();
   gl.bindVertexArray(gl.createVertexArray());
@@ -82,15 +99,29 @@ async function startWebGL(sign, button, front, back) {
 
   const [, , width, height] = VIEWBOX;
   const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
-  const textureWidth = Math.min(
-    gl.getParameter(gl.MAX_TEXTURE_SIZE),
-    2048,
-    Math.max(1024, Math.ceil((sign.clientWidth * dpr() * 1.25) / 128) * 128),
-  );
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, texture(gl, front, textureWidth));
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, texture(gl, back, textureWidth));
+
+  // The pictures go to the GPU only as big as the sign is on the screen,
+  // and again, bigger, if it grows (a tablet turned sideways, a bigger
+  // window). One picture per step.
+  const textures = [gl.createTexture(), gl.createTexture()];
+  let detail = 0; // the textures' width, in pixels
+  async function paint() {
+    const needed = Math.min(
+      gl.getParameter(gl.MAX_TEXTURE_SIZE),
+      2048,
+      Math.max(256, Math.ceil((sign.clientWidth * dpr()) / 128) * 128),
+    );
+    if (needed <= detail) return false;
+    detail = needed;
+    for (const [unit, img] of [front, back].entries()) {
+      await breather();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      upload(gl, textures[unit], img, needed);
+    }
+    return true;
+  }
+  await paint();
+  await breather();
 
   gl.useProgram(program);
   gl.uniform1i(uniform("frontPicture"), 0);
@@ -114,7 +145,7 @@ async function startWebGL(sign, button, front, back) {
   gl.uniformMatrix4fv(uniform("viewProjection"), false, multiply(projection, translate(0, 0, -eye)));
   const modelUniform = uniform("model");
 
-  const angle = spring(TURN);
+  const angle = spring(TURN, startAngle);
   const leanX = spring(LEAN);
   const leanY = spring(LEAN);
   const springs = [angle, leanX, leanY];
@@ -155,9 +186,7 @@ async function startWebGL(sign, button, front, back) {
     frame = requestAnimationFrame(tick);
   }
 
-  let touched = false;
   button.addEventListener("pointermove", (event) => {
-    touched = true;
     if (event.pointerType !== "mouse" || reduceMotion.matches) return;
     const box = button.getBoundingClientRect();
     leanX.target = ((event.clientY - box.top) / box.height - 0.5) * 2 * MAX_LEAN[0];
@@ -169,10 +198,9 @@ async function startWebGL(sign, button, front, back) {
     leanY.target = 0;
     wake();
   });
-  button.addEventListener("focus", () => (touched = true));
   if (!reduceMotion.matches) {
     setTimeout(() => {
-      if (touched) return;
+      if (touched()) return;
       angle.velocity = NUDGE;
       wake();
     }, 1500);
@@ -183,14 +211,17 @@ async function startWebGL(sign, button, front, back) {
     sign.classList.remove("is-3d");
     canvas.remove();
   });
-  new ResizeObserver(draw).observe(canvas);
+  new ResizeObserver(() => {
+    draw();
+    paint().then((sharper) => sharper && draw());
+  }).observe(canvas);
 
   draw();
   sign.classList.add("is-3d");
 
   return {
-    turn(turned, instantly = false) {
-      angle.target = turned ? Math.PI : 0;
+    turn(to, instantly = false) {
+      angle.target = to;
       if (instantly || reduceMotion.matches) {
         angle.value = angle.target;
         angle.velocity = 0;
@@ -202,13 +233,30 @@ async function startWebGL(sign, button, front, back) {
   };
 }
 
+// Wait for the page to finish loading, and then for a moment when the
+// browser has nothing else to do.
+function pageLoaded() {
+  return new Promise((resolve) => {
+    const whenIdle = () =>
+      window.requestIdleCallback ? requestIdleCallback(() => resolve(), { timeout: 2000 }) : setTimeout(resolve, 200);
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+  });
+}
+
+// A pause between two steps of the set-up, so the browser can answer a
+// click or draw the page in between.
+function breather() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 // A damped spring, stepped in small fixed steps so it behaves the same at
 // any frame rate.
-function spring({ frequency, damping }) {
+function spring({ frequency, damping }, start = 0) {
   return {
-    value: 0,
+    value: start,
     velocity: 0,
-    target: 0,
+    target: start,
     step(dt) {
       const force = frequency * frequency * (this.target - this.value) - 2 * damping * frequency * this.velocity;
       this.velocity += force * dt;
@@ -223,14 +271,13 @@ function spring({ frequency, damping }) {
   };
 }
 
-// The pictures (SVG) drawn at a fixed size, for the GPU.
-function texture(gl, img, width) {
+// A picture (SVG) drawn at the given width, into a texture for the GPU.
+function upload(gl, texture, img, width) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = Math.round((width * VIEWBOX[3]) / VIEWBOX[2]);
   canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-  const t = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
   gl.generateMipmap(gl.TEXTURE_2D);
@@ -243,7 +290,6 @@ function texture(gl, img, width) {
     const most = gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
     gl.texParameterf(gl.TEXTURE_2D, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, most));
   }
-  return t;
 }
 
 function attribute(gl, program, name, data) {
@@ -304,20 +350,30 @@ void main() {
   color = vec4(min(base * light, 1.0), 1.0);
 }`;
 
-function createProgram(gl) {
+// The shaders, compiled. Where the browser can do that in the background
+// (KHR_parallel_shader_compile), the page goes on meanwhile.
+async function createProgram(gl) {
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
   const program = gl.createProgram();
-  for (const [type, source] of [
+  const shaders = [
     [gl.VERTEX_SHADER, VERTEX_SHADER],
     [gl.FRAGMENT_SHADER, FRAGMENT_SHADER],
-  ]) {
+  ].map(([type, source]) => {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program, shader);
-  }
+    return shader;
+  });
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  if (parallel) {
+    while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(shaders.map((shader) => gl.getShaderInfoLog(shader)).join(" ") + gl.getProgramInfoLog(program));
+  }
   return program;
 }
 
