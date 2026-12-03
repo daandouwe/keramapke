@@ -274,6 +274,37 @@ body {
   padding: calc(var(--bar) + 2rem) var(--edge) 4rem;
 }
 
+/* the about page's title, with a lemon swash under "lemons" like the one
+   under the word of the page you are on */
+.title {
+  margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
+  color: var(--violet);
+  font-size: clamp(1.6rem, 5.4vw, 2.9rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.swash {
+  position: relative;
+  z-index: 0;
+  white-space: nowrap;
+}
+
+.swash::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 48%;
+  right: -0.1em;
+  bottom: 10%;
+  left: -0.1em;
+  border-radius: 1rem;
+  background: var(--lemon);
+  transform: rotate(-2deg);
+}
+
 .photos {
   display: grid;
   grid-template-columns: 1fr 1fr;
