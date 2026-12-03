@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every page of the site, for search engines. When a page changes, set its
+     lastmod to that day; a new page needs an entry (scripts/check.py says so). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://www.keramapke.nl/</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://www.keramapke.nl/work/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <image:image><image:loc>https://www.keramapke.nl/images/work-cups.jpg</image:loc></image:image>
+    <image:image><image:loc>https://www.keramapke.nl/images/work-stack.jpg</image:loc></image:image>
+    <image:image><image:loc>https://www.keramapke.nl/images/work-drawing.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://www.keramapke.nl/about/</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+  <url>
+    <loc>https://www.keramapke.nl/shop/</loc>
+    <lastmod>2026-12-03</lastmod>
+  </url>
+</urlset>

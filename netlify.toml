@@ -28,6 +28,3 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
     Cross-Origin-Opener-Policy = "same-origin"
-    # Pre-launch: keep the site out of search results until the reveal.
-    # Delete this line at launch.
-    X-Robots-Tag = "noindex"

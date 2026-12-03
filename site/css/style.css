@@ -274,8 +274,8 @@ body {
   padding: calc(var(--bar) + 2rem) var(--edge) 4rem;
 }
 
-/* the about page's title, with a lemon swash under "lemons" like the one
-   under the word of the page you are on */
+/* Page titles (about, work), with a lemon swash under one word, like the
+   one under the word of the page you are on */
 .title {
   margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
   color: var(--violet);
@@ -337,13 +337,6 @@ body {
 
 .prose p {
   margin: 0 0 1em;
-}
-
-.prose .lead {
-  color: var(--violet);
-  font-size: 1.45em;
-  font-weight: 800;
-  line-height: 1.25;
 }
 
 .prose a {

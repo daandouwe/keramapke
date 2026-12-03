@@ -5,7 +5,9 @@ Fails (exit code 1) as soon as the site would become anything more than
 static pages with a little script of their own: server code, forms, files
 loaded from other websites, inline scripts, scripts that talk to the network
 or store anything, photos that still carry metadata (such as GPS location),
-broken links, and so on.
+broken links, and so on. It also keeps the site findable: every page has a
+title, a description and its canonical address, sitemap.xml lists them all,
+and nothing tells search engines to stay away.
 
 Netlify runs this as the build command (see netlify.toml), so a commit that
 breaks a rule is never deployed. Run it yourself before pushing:
@@ -17,15 +19,18 @@ Standard library only: nothing to install, nothing to trust.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
+SITE_URL = "https://www.keramapke.nl"  # the address search engines should list
 
 # File types that may be published. Deliberately absent: anything that runs
 # code other than our own .js (which must live in site/js/ and pass
@@ -42,7 +47,9 @@ IGNORED_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
 # Elements that collect input, pull in other documents, or hold styles the
 # Content-Security-Policy would block. <script> is checked on its own: only
-# <script type="module" src="/js/..."> is allowed.
+# <script type="module" src="/js/..."> is allowed, and structured data for
+# search engines, <script type="application/ld+json">, which is JSON that no
+# browser runs.
 FORBIDDEN_TAGS = {
     "form", "input", "textarea", "select",
     "iframe", "frame", "frameset", "object", "embed", "applet", "portal",
@@ -111,15 +118,20 @@ class Report:
 
 
 class Page(HTMLParser):
-    """Collects every start tag (with attributes and line), every id, and the
-    lines of <script> elements that have code inside them."""
+    """Collects every start tag (with attributes and line), every id, the
+    title, the lines of <script> elements that have code inside them, and the
+    text of structured data (<script type="application/ld+json">)."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.elements: list[tuple[str, dict[str, str], int]] = []
         self.ids: set[str] = set()
+        self.title = ""
         self.inline_scripts: list[int] = []
-        self._script_line: int | None = None
+        self.json_ld: list[tuple[int, str]] = []
+        self._script: tuple[int, str] | None = None  # (line, type) of the open <script>
+        self._script_text = ""
+        self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {name.lower(): (value or "") for name, value in attrs}
@@ -127,15 +139,27 @@ class Page(HTMLParser):
         if attributes.get("id"):
             self.ids.add(attributes["id"])
         if tag.lower() == "script":
-            self._script_line = self.getpos()[0]
+            self._script = (self.getpos()[0], attributes.get("type", "").strip().lower())
+            self._script_text = ""
+        elif tag.lower() == "title":
+            self._in_title = True
 
     def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "script":
-            self._script_line = None
+        if tag.lower() == "script" and self._script is not None:
+            line, kind = self._script
+            if kind == "application/ld+json":
+                self.json_ld.append((line, self._script_text))
+            elif self._script_text.strip():
+                self.inline_scripts.append(line)
+            self._script = None
+        elif tag.lower() == "title":
+            self._in_title = False
 
     def handle_data(self, data: str) -> None:
-        if self._script_line is not None and data.strip():
-            self.inline_scripts.append(self._script_line)
+        if self._script is not None:
+            self._script_text += data
+        elif self._in_title:
+            self.title += data
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
@@ -252,9 +276,18 @@ def check_html(path: Path, page: Page, pages: dict[Path, Page], report: Report) 
             check_link(attrs["href"], path, pages, where, report)
     for line in page.inline_scripts:
         report.error(f"{rel(path)}:{line}", "no code inside <script>: put it in a file in site/js/")
+    for line, text in page.json_ld:
+        try:
+            json.loads(text)
+        except ValueError as e:
+            report.error(f"{rel(path)}:{line}", f"structured data is not valid JSON: {e}")
 
 
 def check_script_tag(attrs: dict[str, str], where: str, report: Report) -> None:
+    if attrs.get("type", "").strip().lower() == "application/ld+json":
+        if set(attrs) != {"type"}:
+            report.error(where, '<script type="application/ld+json"> holds data only: no src or other attributes')
+        return
     src = attrs.get("src", "")
     if attrs.get("type") != "module" or not src.startswith("/js/") or not src.endswith(".js"):
         report.error(where, 'only <script type="module" src="/js/....js"></script> is allowed')
@@ -424,6 +457,80 @@ def check_netlify_toml(report: Report) -> None:
         report.error(where, "X-Content-Type-Options must be nosniff")
     if "max-age" not in values.get("Strict-Transport-Security", ""):
         report.error(where, "Strict-Transport-Security (HSTS) is missing")
+    for rule in config.get("headers", []):
+        robots = str(rule.get("values", {}).get("X-Robots-Tag", "")).lower()
+        if "noindex" in robots or "none" in robots.split():
+            report.error(where, f"X-Robots-Tag on {rule.get('for')!r} keeps the site out of Google; the site is launched")
+
+
+def page_url(path: Path) -> str:
+    """The address a page is published at: site/work/index.html -> .../work/"""
+    name = path.relative_to(SITE).as_posix()
+    if name == "index.html" or name.endswith("/index.html"):
+        name = name[: -len("index.html")]
+    return f"{SITE_URL}/{name}"
+
+
+def local_file(url: str) -> Path | None:
+    """The file in site/ behind one of this site's absolute URLs, if any."""
+    if not url.startswith(SITE_URL + "/"):
+        return None
+    target = resolve_local(url[len(SITE_URL):], SITE / "index.html")
+    return served_file(target, urlsplit(url).path) if target else None
+
+
+def check_seo(pages: dict[Path, Page], report: Report) -> None:
+    """Every page can be found: a title, a description, its canonical address
+    (the same in og:url), share pictures that exist, and a place in
+    sitemap.xml. Only the not-found page stays out of search results."""
+    listed: set[str] = set()
+    for path, page in pages.items():
+        where = rel(path)
+        metas = {(a.get("name") or a.get("property") or "").lower(): a.get("content", "")
+                 for tag, a, _ in page.elements if tag == "meta"}
+        if path == SITE / "404.html":
+            if "noindex" not in metas.get("robots", "").lower():
+                report.error(where, 'needs <meta name="robots" content="noindex">: it is not a page to find')
+            continue
+        url = page_url(path)
+        listed.add(url)
+        if "noindex" in metas.get("robots", "").lower():
+            report.error(where, "has noindex, so search engines won't list it")
+        if not page.title.strip():
+            report.error(where, "needs a <title>")
+        if not metas.get("description", "").strip():
+            report.error(where, 'needs <meta name="description" content="...">: the text under the title in Google')
+        canonical = [a.get("href", "") for tag, a, _ in page.elements
+                     if tag == "link" and "canonical" in a.get("rel", "").lower().split()]
+        if canonical != [url]:
+            report.error(where, f'needs exactly one <link rel="canonical" href="{url}">')
+        if metas.get("og:url") != url:
+            report.error(where, f'needs <meta property="og:url" content="{url}">')
+        image = metas.get("og:image", "")
+        if not image or local_file(image) is None:
+            report.error(where, f"og:image {image!r} is not a picture on this site ({SITE_URL}/...)")
+
+    sitemap = SITE / "sitemap.xml"
+    try:
+        root = ET.parse(sitemap).getroot()
+    except (OSError, ET.ParseError) as e:
+        report.error("site/sitemap.xml", f"missing or not valid XML: {e}")
+        return
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    locs = [(e.text or "").strip() for e in root.iter(ns + "loc")]
+    for url in sorted(listed - set(locs)):
+        report.error("site/sitemap.xml", f"does not list {url}")
+    for url in sorted(set(locs) - listed):
+        report.error("site/sitemap.xml", f"lists {url}, which is not a page of the site")
+    for e in root.iter("{http://www.google.com/schemas/sitemap-image/1.1}loc"):
+        if local_file((e.text or "").strip()) is None:
+            report.error("site/sitemap.xml", f"lists the picture {e.text!r}, which is not on the site")
+    robots = SITE / "robots.txt"
+    text = robots.read_text(encoding="utf-8") if robots.is_file() else ""
+    if f"Sitemap: {SITE_URL}/sitemap.xml" not in text:
+        report.error("site/robots.txt", f"missing, or without the line Sitemap: {SITE_URL}/sitemap.xml")
+    if re.search(r"(?im)^\s*disallow\s*:\s*/\s*$", text):
+        report.error("site/robots.txt", "Disallow: / keeps search engines out of the whole site")
 
 
 def check_repo(report: Report) -> None:
@@ -482,6 +589,7 @@ def main() -> int:
             check_svg(path, report)
         elif suffix in (".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"):
             check_image(path, report)
+    check_seo(pages, report)
 
     for warning in report.warnings:
         print(f"warning: {warning}")

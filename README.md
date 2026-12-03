@@ -30,6 +30,8 @@ site/                  everything in here is public
                        over, for when you point at it), the words in the
                        header, the photos, her drawing, the link previews
   favicon.*            the mug from the sign, as the tab icon
+  robots.txt           search engines welcome; where the sitemap is
+  sitemap.xml          every page, for search engines
 netlify.toml           Netlify settings and security headers
 scripts/check.py       safety check, runs before every deploy
 design/                reference photos and notes (not published)
@@ -83,7 +85,10 @@ policy that switches off camera, microphone, location and payments.
 rules fails the deploy instead of going live. It checks for inline scripts,
 scripts that use the network or browser storage or build HTML from text,
 forms, inline styles, files from other websites, server code, dependency
-files, secrets files, loosened headers and broken links.
+files, secrets files, loosened headers and broken links. And it keeps the
+site findable: every page needs a title, a description and its canonical
+address, `sitemap.xml` must list every page, and nothing may tell search
+engines to stay away (only the not-found page does).
 
 It also refuses photos that still carry EXIF/XMP metadata: phone photos often
 contain the GPS location where they were taken (her home or studio). Strip it
@@ -92,8 +97,32 @@ before adding a photo, for example with ImageOptim (Mac), squoosh.app, or
 Display P3 colour: convert them to sRGB first, or stripping the colour
 profile with the metadata makes their colours look faded.
 
-Until launch every page also sends `X-Robots-Tag: noindex`, so search
-engines won't list the site before the reveal.
+## Search engines
+
+Google may list every page. What helps it:
+
+- Each page has a `<title>` and a `<meta name="description">` (the blue link
+  and the text under it in Google), and a canonical link to its address on
+  `https://www.keramapke.nl`, so `keramapke.netlify.app` doesn't count as a
+  second copy of the site.
+- The `og:` tags are what WhatsApp, iMessage and others show when someone
+  shares a link: title, text and picture. Apps keep a preview they have
+  already shown; to see a new one, share the link with `?v=2` on the end.
+- `sitemap.xml` lists every page, with the photos of the work page. When a
+  page changes, set its `lastmod` to that day. `robots.txt` points to it.
+- The home page carries structured data (JSON-LD, in a
+  `<script type="application/ld+json">` that holds data and runs nothing):
+  the site's name, "Keramapke Studio", its Instagram, and that it is in
+  Amsterdam. Test it with Google's
+  [Rich Results Test](https://search.google.com/test/rich-results).
+- The words people might search for are in the pages themselves: lemon
+  ceramics, wonky cappuccino cups, ceramics studio, Amsterdam.
+
+To get listed sooner, and to see what people search for, add the site to
+[Google Search Console](https://search.google.com/search-console): add the
+domain `keramapke.nl`, prove it is yours with the TXT record it gives you
+(at the registrar, like the other DNS records), then submit
+`https://www.keramapke.nl/sitemap.xml` under Sitemaps.
 
 ## Deploying (one time)
 
@@ -146,7 +175,12 @@ Netlify's docs:
 - [x] Instagram link, @keramapke
 - [x] Work page: her coffee cups, and her drawing of a stack of them
 - [ ] An email address, once she has one
-- [ ] Delete the `X-Robots-Tag` line in `netlify.toml`
+- [x] Let search engines in (the `X-Robots-Tag: noindex` header is gone)
 - [x] Share image (`og:image`): the mug, without a background, `images/thumbnail.png`
-- [ ] Add `og:url`, a canonical link and a `sitemap.xml`
+- [x] Add `og:url`, a canonical link, a `sitemap.xml` and a `robots.txt`
+- [ ] Add keramapke.nl to Google Search Console and submit the sitemap
+- [ ] Put `www.keramapke.nl` in the Instagram bio: links to the site help
+      Google find it and trust it
+- [ ] Once the studio has an address: a Google Business Profile, so it
+      shows up on Maps for "ceramics studio Amsterdam"
 - [ ] Run keramapke.nl through [MDN HTTP Observatory](https://developer.mozilla.org/en-US/observatory)
