@@ -65,13 +65,38 @@ body {
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
-.site-header a:hover img {
+.site-nav a:hover img {
   transform: translateY(-2px) rotate(-3deg);
 }
 
 .home img {
   width: var(--cup);
   height: auto;
+}
+
+/* Hover the cup and someone bumps into it: it tips over and its coffee
+   flies over the edge. That is a second picture, images/mug-spill.svg, laid
+   over the first so the cups line up. Its viewBox (441 612 449 267) reaches
+   past mug.svg's (560 654 384 229), hence: left (441 - 560) / 384, top
+   (612 - 654) / 229, width 449 / 384. */
+.home .spill {
+  position: absolute;
+  top: -18.341%;
+  left: -30.99%;
+  width: 116.927%;
+  visibility: hidden;
+}
+
+/* only with a mouse or trackpad: on a touch screen a tap would knock the cup
+   over and leave it lying there */
+@media (hover: hover) {
+  .home:hover img {
+    visibility: hidden;
+  }
+
+  .home:hover .spill {
+    visibility: visible;
+  }
 }
 
 .site-nav ul {

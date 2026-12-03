@@ -24,7 +24,8 @@ site/                  everything in here is public
   css/style.css        all styling
   js/sign.js           turns the sign over: a 3D model drawn with WebGL
   js/slab.js           that model: the sign's outline as a 1 cm slab
-  images/              both sides of the sign, the mug, the words in the
+  images/              both sides of the sign, the mug (and the mug knocked
+                       over, for when you point at it), the words in the
                        header, the photos, the link preview
   favicon.*            the mug from the sign, as the tab icon
 netlify.toml           Netlify settings and security headers
@@ -140,6 +141,6 @@ Netlify's docs:
 - [x] Instagram link, @keramapke
 - [ ] An email address, once she has one
 - [ ] Delete the `X-Robots-Tag` line in `netlify.toml`
-- [x] Share image (`og:image`): the mug, `images/thumbnail.jpg`
+- [x] Share image (`og:image`): the mug, without a background, `images/thumbnail.png`
 - [ ] Add `og:url`, a canonical link and a `sitemap.xml`
 - [ ] Run keramapke.nl through [MDN HTTP Observatory](https://developer.mozilla.org/en-US/observatory)
