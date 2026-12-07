@@ -28,3 +28,19 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
     Cross-Origin-Opener-Policy = "same-origin"
+
+# keramapke.com is a second address (a domain alias in Netlify). It sends
+# every visitor on to the same page at the one main address,
+# www.keramapke.nl, so search engines see a single site. Netlify doesn't do
+# this for aliases by itself; "force" makes it apply to pages that exist.
+[[redirects]]
+  from = "https://keramapke.com/*"
+  to = "https://www.keramapke.nl/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.keramapke.com/*"
+  to = "https://www.keramapke.nl/:splat"
+  status = 301
+  force = true
